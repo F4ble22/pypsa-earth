@@ -1,5 +1,9 @@
-import pypsa
+# SPDX-FileCopyrightText:  PyPSA-Earth and PyPSA-Eur Authors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 import pandas as pd
+import pypsa
 
 # Gelöstes Netzwerk laden
 n = pypsa.Network("results/networks/elec_s_20_ec_lcopt_Co2L-4H.nc")

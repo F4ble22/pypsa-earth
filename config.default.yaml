@@ -14,7 +14,7 @@ custom_rules: [] # paths to additional .smk files included in the Snakefile
 
 
 # =================== STUDY SETUP ===================
-countries: ["DE"] # ISO codes, continent, or custom region
+countries: ["DE", "FR", "PL", "NL", "CZ", "AT", "CH", "DK", "BE", "LU"] # ISO codes, continent, or custom region
 # The PyPSA meets Earth initiative also provides some dedicated regional models
 # adopting dedicated input data, country-specific constraints, and other
 # region-specific features:

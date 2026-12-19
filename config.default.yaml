@@ -28,7 +28,7 @@ countries: ["DE", "FR", "PL", "NL", "CZ", "AT", "CH", "DK", "BE", "LU"] # ISO co
 foresight: overnight # "myopic" or "overnight"
 
 run:
-  name: "" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
+  name: "de-cooling-baseline" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
   sector_name: "" # optional; sector-coupling only — subfolder under results_dir/
   shared_cutouts: true # true: cutouts/ shared across runs; false: cutouts/{name}/ per run
   allow_scenario_failure: false # If True, the workflow will continue even if a scenario in run_scenario fails
@@ -36,8 +36,8 @@ run:
 scenario:
   simpl: [""]
   ll: ["copt"]
-  clusters: [10]
-  opts: [Co2L-4H] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
+  clusters: [60]
+  opts: [Co2L-3H] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
   planning_horizons: # investment years for myopic; costs year for overnight
   - 2030
   sopts:

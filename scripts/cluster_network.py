@@ -347,6 +347,11 @@ def distribute_clusters(
     ), f"Country weights L must sum up to 1.0 when distributing clusters. Is {distribution_factor.sum()}."
 
     m = linopy.Model()
+    # Fix: linopy 0.9.x kann keine MultiIndex coords verarbeiten -> zu einfachem Index kombinieren
+    original_index = distribution_factor.index
+    combined = [f"{c}_{s}" for c, s in original_index]
+    distribution_factor.index = pd.Index(combined, name="bus")
+    N.index = pd.Index(combined, name="bus")
     clusters = m.add_variables(
         lower=1, upper=N, coords=[distribution_factor.index], name="n", integer=True
     )
@@ -364,7 +369,10 @@ def distribute_clusters(
         )
         solver_name = "scip"
     m.solve(solver_name=solver_name)
-    return m.solution["n"].to_series().astype(int)
+    result = m.solution["n"].to_series().astype(int)
+    # Stelle den ursprünglichen MultiIndex wieder her
+    result.index = original_index
+    return result
 
 
 def busmap_for_gadm_clusters(inputs, n, gadm_layer_id, geo_crs, country_list):

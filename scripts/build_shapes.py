@@ -1680,6 +1680,14 @@ def gadm(
             name_file_nc="GDP_PPP_1990_2015_5arcmin_v2.nc",
         )
 
+    # placeholder columns when the raster downloads are disabled, so that
+    # downstream rules (e.g. build_demand_profiles) find "pop"/"gdp";
+    # fillna(1.0) there falls back to an area-proportional distribution
+    if worldpop_method == False:
+        df_gadm["pop"] = np.nan
+    if gdp_method == False:
+        df_gadm["gdp"] = np.nan
+
     # renaming 3 letter to 2 letter ISO code before saving GADM file
     # In the case of a contested territory in the form 'Z00.00_0', save 'AA.00_0'
     # Include bugfix for the case of 'XXX00_0' where the "." is missing, such as for Ghana

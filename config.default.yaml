@@ -14,7 +14,7 @@ custom_rules: [] # paths to additional .smk files included in the Snakefile
 
 
 # =================== STUDY SETUP ===================
-countries: ["NG", "BJ"] # ISO codes, continent, or custom region
+countries: ["DE", "FR", "PL", "NL", "CZ", "AT", "CH", "DK", "BE", "LU"] # ISO codes, continent, or custom region
 # The PyPSA meets Earth initiative also provides some dedicated regional models
 # adopting dedicated input data, country-specific constraints, and other
 # region-specific features:
@@ -28,7 +28,7 @@ countries: ["NG", "BJ"] # ISO codes, continent, or custom region
 foresight: overnight # "myopic" or "overnight"
 
 run:
-  name: "" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
+  name: "de-cooling-baseline" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
   sector_name: "" # optional; sector-coupling only — subfolder under results_dir/
   shared_cutouts: true # true: cutouts/ shared across runs; false: cutouts/{name}/ per run
   allow_scenario_failure: false # If True, the workflow will continue even if a scenario in run_scenario fails
@@ -36,8 +36,8 @@ run:
 scenario:
   simpl: [""]
   ll: ["copt"]
-  clusters: [10]
-  opts: [Co2L-3h] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
+  clusters: [60]
+  opts: [Co2L-3H] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
   planning_horizons: # investment years for myopic; costs year for overnight
   - 2030
   sopts:
@@ -85,9 +85,9 @@ build_shape_options:
   simplify_tolerance: 0.01 # Default value is 0.01, higher the value more is the simplification of the GADM shapes
   minarea: 0.01 # Minimum area of polygons to be retained in GADM shapes after simplification, in square degrees. Polygons with area smaller than this value will be removed
   contended_flag: "set_by_country" # "set_by_country" assigns the contended areas to the countries according to the GADM database, "drop" drops these contended areas from the model
-  worldpop_method: "standard" # "standard" pulls from web 1kmx1km raster, "api" pulls from API 100mx100m raster,
+  worldpop_method: false # "standard" pulls from web 1kmx1km raster, "api" pulls from API 100mx100m raster,
   # false (not "false") no pop addition to shape which is useful when generating only cutout
-  gdp_method: "standard" # "standard" pulls from web 1x1km raster, false (not "false") no gdp addition to shape which useful when generating only cutout
+  gdp_method: false # "standard" pulls from web 1x1km raster, false (not "false") no gdp addition to shape which useful when generating only cutout
   update_file: false # When true, all the input files are downloaded again and replace the existing files
   nprocesses: 3 # number of processes to be used in build_shapes
   out_logging: true # When true, logging is printed to console
@@ -1048,5 +1048,6 @@ sector:
 solving:
   # ------------------- Solver -------------------
   solver:
-    name: gurobi
-    options: gurobi-default
+    name: highs
+    options: highs-default
+  mem: 8000  

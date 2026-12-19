@@ -292,6 +292,54 @@ def read_demcast_load(
     return demcast_load
 
 
+def bus_population(regions, shapes):
+    """Bevoelkerung je Bus via Flachentransfer aus den GADM-Shapes."""
+    pop = pd.Series(0.0, index=regions.index)
+    for cntry, group in regions.geometry.groupby(regions.country):
+        s = shapes.loc[shapes.country == cntry]
+        transfer = shapes_to_shapes(group, s.geometry).T.tocsr()
+        pop.loc[group.index] = transfer.dot(s["pop"].fillna(1.0).values)
+    return pop
+
+
+def add_ac_demand(demand_profiles, n, regions, shapes, ac):
+    """Fuegt die Klimaanlagen-Zusatzlast (MW) zu den Busprofilen hinzu."""
+    bus_i = demand_profiles.columns
+    share = ac["target_share"] - ac.get("baseline_share", 0.0)
+
+    # stueendliche Temperatur je Bus aus dem ERA5-Cutout (UTC)
+    ds = xr.open_dataset(ac["cutout"])
+    temp = ds["temperature"].sel(
+        x=xr.DataArray(n.buses.loc[bus_i, "x"].values, dims="bus", coords={"bus": bus_i.values}),
+        y=xr.DataArray(n.buses.loc[bus_i, "y"].values, dims="bus", coords={"bus": bus_i.values}),
+        method="nearest",
+    )
+    temp = temp.sel(time=demand_profiles.index, method="nearest").to_pandas()
+
+    # Cooling Degree Hours und normiertes Nutzungsprofil je Bus
+    cdh = (temp - ac["t_set"]).clip(lower=0)
+    usage = cdh / cdh.max().replace(0, np.nan)
+    usage = usage.fillna(0.0)
+
+    pop = bus_population(regions, shapes)
+
+    if ac.get("peak_gw_per_pp"):
+        # kalibrierte Variante: nationale Spitzenlast je Prozentpunkt Zubau
+        peak_mw = ac["peak_gw_per_pp"] * 1000.0 * share * 100.0
+        national = cdh.mul(pop, axis=1).sum(axis=1) / pop.sum()
+        national = national / national.max()
+        ac_total = peak_mw * national
+        ac_profile = pd.DataFrame(
+            np.outer(ac_total.values, (pop / pop.sum()).reindex(bus_i).values),
+            index=demand_profiles.index, columns=bus_i,
+        )
+    else:
+        # physikalische Variante: Geraetezahl je Bus mal Nutzungsgrad
+        devices = (pop / ac["persons_per_hh"]) * share
+        ac_profile = usage.mul(devices * ac["p_device"], axis=1) / 1000.0
+
+    return demand_profiles + ac_profile
+
 def build_demand_profiles(
     n,
     load_source,
@@ -411,6 +459,8 @@ def build_demand_profiles(
                 columns=factors.index,
             )
 
+        
+
     demand_profiles = pd.concat(
         [
             upsample(cntry, group)
@@ -422,6 +472,10 @@ def build_demand_profiles(
     start_date = pd.to_datetime(start_date)
     end_date = pd.to_datetime(end_date) - pd.Timedelta(hours=1)
     demand_profiles = demand_profiles.loc[start_date:end_date]
+
+    if ac_options and ac_options.get("enable"):
+        demand_profiles = add_ac_demand(demand_profiles, n, regions, shapes, ac_options)
+
     demand_profiles.to_csv(out_path, header=True)
 
     logger.info(f"Demand_profiles csv file created for the corresponding snapshots.")
@@ -443,6 +497,7 @@ if __name__ == "__main__":
     countries = snakemake.params.countries
     admin_shapes = snakemake.input.gadm_shapes
     scale = snakemake.params.load_options.get("scale", 1.0)
+    ac_options = snakemake.params.load_options.get("ac", {})
     start_date = snakemake.params.snapshots["start"]
     end_date = snakemake.params.snapshots["end"]
     out_path = snakemake.output[0]

@@ -1016,6 +1016,6 @@ sector:
 solving:
   # ------------------- Solver -------------------
   solver:
-    name: gurobi
-    options: gurobi-default
-  mem: 7000  
+    name: highs
+    options: highs-default
+  mem: 8000  

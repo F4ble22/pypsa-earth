@@ -26,6 +26,7 @@
 *.xls
 *.xlsx
 *.org
+*.sh
 *~
 
 # Specific untracked files

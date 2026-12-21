@@ -347,10 +347,26 @@ def _update_offwind_capital_cost(
         )
         return None
 
+    submarine_lengths = gens.loc[sub, "connection_submarine_length"]
+    underground_lengths = gens.loc[sub, "connection_underground_length"].fillna(0.0)
+    nonfinite = ~np.isfinite(submarine_lengths) | ~np.isfinite(underground_lengths)
+    if nonfinite.any():
+        logger.warning(
+            f"Replacing non-finite connection lengths with 0 km for "
+            f"{int(nonfinite.sum())} '{carrier}' generator(s) (displaced across "
+            f"electrically separated islands); grid connection costs are "
+            f"underestimated for these."
+        )
+        submarine_lengths = submarine_lengths.where(
+            np.isfinite(submarine_lengths), 0.0
+        )
+        underground_lengths = underground_lengths.where(
+            np.isfinite(underground_lengths), 0.0
+        )
+
     connection_cost = (
-        gens.loc[sub, "connection_submarine_length"]
-        * costs.at[carrier + "-connection-submarine", "capital_cost"]
-        + gens.loc[sub, "connection_underground_length"].fillna(0.0)
+        submarine_lengths * costs.at[carrier + "-connection-submarine", "capital_cost"]
+        + underground_lengths
         * costs.at[carrier + "-connection-underground", "capital_cost"]
     )
     logger.info(

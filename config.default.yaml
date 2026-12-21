@@ -36,8 +36,8 @@ run:
 scenario:
   simpl: [""]
   ll: ["copt"]
-  clusters: [20]
-  opts: [Co2L-4H] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
+  clusters: [50]
+  opts: [Co2L-6H] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
   planning_horizons: # investment years for myopic; costs year for overnight
   - 2030
   sopts:
@@ -167,6 +167,8 @@ clustering:
       efficiency: mean
       build_year: mean
       lifetime: mean
+    lines:
+      country: first
     one_ports: # storage units and loads
       StorageUnit:
         build_year: mean

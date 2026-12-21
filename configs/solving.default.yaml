@@ -25,7 +25,7 @@ solving:
       # refer to https://ergo-code.github.io/HiGHS/dev/options/definitions/
       threads: 4
       solver: "ipm"
-      run_crossover: "on"
+      run_crossover: "off" # off: IPM-Loesung direkt verwenden; vermeidet unbestimmt lange Simplex-Nachbereitung bei grossen LPs
       small_matrix_value: 1e-6
       large_matrix_value: 1e15
       primal_feasibility_tolerance: 1e-6

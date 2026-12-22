@@ -28,7 +28,7 @@ Hypothese: AC dämpft negative Mittagspreise (PV-Zeiten), verschärft aber abend
 4. **Länderfrage klären**: Projektbeschreibung sagt DE + Nachbarn, Config hat nur `["DE"]` → in `config.yaml` auf `["DE","FR","PL","NL","CZ","AT","CH","DK","BE","LU"]` erweitern?
 5. **Solver**: `solving.solver.name` auf `highs` statt `gurobi` (Gurobi-Lizenz fehlerhaft, siehe nohup.out)
 
-## AC-Konfiguration (in config.yaml unter load_options)
+## AC-Konfiguration (in config.default.yaml unter load_options)
 
 ```yaml
 load_options:
@@ -38,11 +38,12 @@ load_options:
   scale: 1
   ac:
     enable: true
+    countries: ["DE"]                        # räumlicher Geltungsbereich der AC-Zusatzlast
     cutout: "cutouts/cutout-2013-era5.nc"   # ERA5-Cutout mit Temperatur
-    t_set: 24.0                              # °C Einschaltschwelle
+    t_set: 297.15                            # K Einschaltschwelle (24 °C)
     target_share: 0.35                       # AC-Durchdringung Szenario (0.19/0.35/0.90)
     baseline_share: 0.19                     # Status quo
-    peak_gw_per_pp: 0.806                    # kalibriert: 12.9 GW / 16 pp = 0.806 GW/pp
+    peak_gw_per_pp: 0.809                    # kalibriert: 12.944 GW / 16 pp = 0.809 GW/pp
     # ODER physikalisch statt peak_gw_per_pp:
     # persons_per_hh: 2.0
     # p_device: 1.5                          # kW pro Gerät

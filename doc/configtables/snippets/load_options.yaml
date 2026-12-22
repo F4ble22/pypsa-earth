@@ -3,3 +3,11 @@ load_options:
   weather_year: 2013 # Weather year of the load profile
   prediction_year: 2030 # Valid only if "gegis" used as a source
   scale: 1 # scales all load time-series, i.e. 2 = doubles load
+  ac:
+    enable: true
+    countries: ["DE"]
+    cutout: "cutouts/cutout-2013-era5.nc"
+    t_set: 297.15 # K (24 °C)
+    target_share: 0.35
+    baseline_share: 0.19
+    peak_gw_per_pp: 0.809

@@ -304,14 +304,29 @@ def bus_population(regions, shapes):
 
 def add_ac_demand(demand_profiles, n, regions, shapes, ac):
     """Fuegt die Klimaanlagen-Zusatzlast (MW) zu den Busprofilen hinzu."""
-    bus_i = demand_profiles.columns
+    all_bus_i = demand_profiles.columns
+    ac_countries = ac.get("countries", ["DE"])
+    regions_ac = regions.loc[regions.country.isin(ac_countries)]
+    bus_i = all_bus_i[all_bus_i.isin(regions_ac.index)]
+
+    if bus_i.empty:
+        raise ValueError(f"No buses found for AC countries: {ac_countries}")
+
     share = ac["target_share"] - ac.get("baseline_share", 0.0)
 
-    # stueendliche Temperatur je Bus aus dem ERA5-Cutout (UTC)
+    # Hourly temperature per bus from the ERA5 cutout (UTC)
     ds = xr.open_dataset(ac["cutout"])
     temp = ds["temperature"].sel(
-        x=xr.DataArray(n.buses.loc[bus_i, "x"].values, dims="bus", coords={"bus": bus_i.values}),
-        y=xr.DataArray(n.buses.loc[bus_i, "y"].values, dims="bus", coords={"bus": bus_i.values}),
+        x=xr.DataArray(
+            n.buses.loc[bus_i, "x"].values,
+            dims="bus",
+            coords={"bus": bus_i.values},
+        ),
+        y=xr.DataArray(
+            n.buses.loc[bus_i, "y"].values,
+            dims="bus",
+            coords={"bus": bus_i.values},
+        ),
         method="nearest",
     )
     temp = temp.sel(time=demand_profiles.index, method="nearest").to_pandas()
@@ -321,24 +336,34 @@ def add_ac_demand(demand_profiles, n, regions, shapes, ac):
     usage = cdh / cdh.max().replace(0, np.nan)
     usage = usage.fillna(0.0)
 
-    pop = bus_population(regions, shapes)
+    pop = bus_population(regions_ac, shapes).reindex(bus_i)
+    if pop.isna().any() or pop.sum() <= 0:
+        raise ValueError(f"No valid population found for AC countries: {ac_countries}")
 
     if ac.get("peak_gw_per_pp"):
-        # kalibrierte Variante: nationale Spitzenlast je Prozentpunkt Zubau
+        # Calibrated variant: peak load per percentage point of expansion
         peak_mw = ac["peak_gw_per_pp"] * 1000.0 * share * 100.0
-        national = cdh.mul(pop, axis=1).sum(axis=1) / pop.sum()
-        national = national / national.max()
+        weights = pop / pop.sum()
+        national = cdh.mul(weights, axis=1).sum(axis=1)
+        national_max = national.max()
+        if national_max > 0:
+            national = national / national_max
+        else:
+            national = pd.Series(0.0, index=national.index)
         ac_total = peak_mw * national
         ac_profile = pd.DataFrame(
-            np.outer(ac_total.values, (pop / pop.sum()).reindex(bus_i).values),
-            index=demand_profiles.index, columns=bus_i,
+            np.outer(ac_total.values, weights.values),
+            index=demand_profiles.index,
+            columns=bus_i,
         )
     else:
-        # physikalische Variante: Geraetezahl je Bus mal Nutzungsgrad
+        # Physical variant: device count per bus multiplied by utilization
         devices = (pop / ac["persons_per_hh"]) * share
         ac_profile = usage.mul(devices * ac["p_device"], axis=1) / 1000.0
 
+    ac_profile = ac_profile.reindex(columns=all_bus_i, fill_value=0.0)
     return demand_profiles + ac_profile
+
 
 def build_demand_profiles(
     n,
@@ -458,8 +483,6 @@ def build_demand_profiles(
                 index=l.index,
                 columns=factors.index,
             )
-
-        
 
     demand_profiles = pd.concat(
         [

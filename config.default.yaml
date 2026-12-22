@@ -37,7 +37,7 @@ scenario:
   simpl: [""]
   ll: ["copt"]
   clusters: [50]
-  opts: ["6H"] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
+  opts: ["4H"] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
   # ohne "Co2L"-Wildcard: kein CO2-Deckel, Emissionen sind Ergebnisgroesse (fuer AC/CO2-Vergleichsstudien)
   planning_horizons: # investment years for myopic; costs year for overnight
   - 2030
@@ -200,6 +200,12 @@ load_options:
   weather_year: 2013 # Weather year of the load profile
   prediction_year: 2030 # Valid only if "gegis" used as a source
   scale: 1 # scales all load time-series, i.e. 2 = doubles load
+  ac:
+    enable: true
+    countries: ["DE"]
+    target_share: 0.35
+    baseline_share: 0.19
+    peak_gw_per_pp: 0.809
 
 # ------------------- Electricity grid -------------------
 electricity:

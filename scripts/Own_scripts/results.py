@@ -5,7 +5,7 @@
 
 """Auswertung der AC-Szenarien für die Seminararbeit.
 
-Standardmäßig wird das Netzwerk des Laufs ``de-cooling-baseline`` analysiert.
+Standardmäßig wird das Netzwerk des Laufs ``de-cooling-reference-35`` analysiert.
 Für den Vergleich der AC-Durchdringungen können mehrere Netze übergeben werden:
 
     python scripts/Own_scripts/results.py \
@@ -29,9 +29,9 @@ import pypsa
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_NETWORK = (
-    ROOT / "results/de-cooling-baseline/networks/elec_s_50_ec_lcopt_4H_2030.nc"
+    ROOT / "results/de-cooling-reference-35/networks/elec_s_50_ec_lcopt_4H_2030.nc"
 )
-DEFAULT_OUTPUT_DIR = ROOT / "results/de-cooling-baseline/analysis"
+DEFAULT_OUTPUT_DIR = ROOT / "results/de-cooling-reference-35/analysis"
 
 
 def parse_args():

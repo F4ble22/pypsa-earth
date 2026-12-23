@@ -28,7 +28,7 @@ countries: ["DE", "FR", "PL", "NL", "CZ", "AT", "CH", "DK", "BE", "LU"] # ISO co
 foresight: overnight # "myopic" or "overnight"
 
 run:
-  name: "de-cooling-baseline" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
+  name: "de-cooling-reference-35" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
   sector_name: "" # optional; sector-coupling only — subfolder under results_dir/
   shared_cutouts: true # true: cutouts/ shared across runs; false: cutouts/{name}/ per run
   allow_scenario_failure: false # If True, the workflow will continue even if a scenario in run_scenario fails
@@ -37,12 +37,11 @@ scenario:
   simpl: [""]
   ll: ["copt"]
   clusters: [50]
-  opts: ["4H"] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
+  opts: ["Co2L"] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
   # ohne "Co2L"-Wildcard: kein CO2-Deckel, Emissionen sind Ergebnisgroesse (fuer AC/CO2-Vergleichsstudien)
   planning_horizons: # investment years for myopic; costs year for overnight
   - 2030
-  sopts:
-  - "144h"
+  sopts: ["1h"]
 
 snapshots:
   start: "2013-01-01"
@@ -627,7 +626,7 @@ costs:
   #   CCGT: 0.58
 
 co2:
-  limit: 7.75e+7     # annual cap [tCO2/year]; European default — adjust for your region; active via Co2L wildcard
+  limit: 2.60e+8    # annual cap [tCO2/year]; European default — adjust for your region; active via Co2L wildcard
   base: 1.487e+9     # baseline emissions used for relative reduction targets; European default
   emission_price: 0. # [currency/tCO2]; active via Ep wildcard
   automatic_emission: # derive co2.limit from historical emission data instead of the value above
@@ -1061,4 +1060,4 @@ solving:
   solver:
     name: highs
     options: highs-default
-  mem: 8000
+  mem: 12000

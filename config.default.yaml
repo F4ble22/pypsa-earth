@@ -1060,4 +1060,4 @@ solving:
   solver:
     name: highs
     options: highs-default
-  mem: 12000
+  mem: 16000

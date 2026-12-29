@@ -10,6 +10,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Add a resumable two-stage AC scenario workflow with annual capacity expansion, hourly summer dispatch, shared preprocessing and extended price and grid evaluation [PR #1](https://github.com/F4ble22/pypsa-earth/pull/1)
+
 * Integrate `planning_horizon` wildcard into electricity-only networks. The cost year now follows `scenario.planning_horizons` and `costs.year` is removed (a deprecation warning is raised if it is still set) [PR #1859](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1859)
 
 * Enable support of PyPSA 1+ and improve environment [PR #1676](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1676)
@@ -23,6 +25,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Streamline data management #1711 by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
 
 **Minor Changes and bug-fixing**
+
+* Fix config snippet extraction when nested and top-level sections share the same key [PR #1](https://github.com/F4ble22/pypsa-earth/pull/1)
 
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
 

@@ -344,6 +344,7 @@ def emissions_table(n, buses, hours):
 
 
 def grid_analysis(n, buses, hours):
+    """Summarize line loading and expansion for the selected buses."""
     selected = n.lines.loc[n.lines.bus0.isin(buses) | n.lines.bus1.isin(buses)]
     if selected.empty:
         return {
@@ -395,6 +396,7 @@ def grid_analysis(n, buses, hours):
 
 
 def renewable_analysis(n, buses, hours, load):
+    """Calculate renewable curtailment and residual load for selected buses."""
     ids = component_ids(n.generators, buses)
     if not ids.empty:
         carriers = n.generators.loc[ids, "carrier"].astype(str)
@@ -542,6 +544,7 @@ def export_result(result, output_dir):
 
 
 def daily_profile(series, timezone):
+    """Average a time series by local hour."""
     return series.groupby(local_hours(series.index, timezone)).mean()
 
 

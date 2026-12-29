@@ -25,6 +25,7 @@ CAPACITY_COMPONENTS = {
 
 
 def fix_optimal_capacities(network, solved_network):
+    """Apply annual optimal capacities and disable further expansion."""
     for component, (
         plural,
         nominal,
@@ -64,6 +65,7 @@ def fix_optimal_capacities(network, solved_network):
 
 
 def copy_hourly_time_series(network, hourly_network):
+    """Copy dynamic panels and snapshot weightings from an hourly network."""
     network.set_snapshots(hourly_network.snapshots)
     for component in network.iterate_components():
         hourly_frame = getattr(hourly_network, component.list_name)
@@ -100,6 +102,7 @@ def copy_hourly_time_series(network, hourly_network):
 
 
 def slice_snapshots(network, start, end, inclusive="left"):
+    """Restrict a network and all dynamic panels to the requested period."""
     snapshots = network.snapshots
     start = pd.Timestamp(start)
     end = pd.Timestamp(end)
@@ -132,6 +135,7 @@ def slice_snapshots(network, start, end, inclusive="left"):
 
 
 def scale_temporal_global_constraints(network, annual_hours, dispatch_hours):
+    """Scale annual CO2 and gas limits to the dispatch duration."""
     if annual_hours <= 0:
         raise ValueError("Annual snapshot weightings must have a positive sum.")
     fraction = dispatch_hours / annual_hours
@@ -150,6 +154,7 @@ def prepare_dispatch_network(
     end,
     inclusive="left",
 ):
+    """Build an hourly dispatch network from annual and hourly networks."""
     network = pypsa.Network(str(annual_prepared_path))
     hourly_network = pypsa.Network(str(hourly_network_path))
     solved_network = pypsa.Network(str(annual_solved_path))
@@ -179,6 +184,7 @@ def prepare_dispatch_network(
 
 
 def solve_dispatch_network(network, config, solver_log):
+    """Solve a prepared dispatch network and require an optimal status."""
     network = solve_network_module.prepare_network(
         network,
         config["solving"]["options"],
@@ -221,6 +227,7 @@ def parse_args():
 
 
 def main():
+    """Prepare and optionally solve an hourly AC dispatch period."""
     args = parse_args()
     with args.configfile.open() as stream:
         config = yaml.safe_load(stream)

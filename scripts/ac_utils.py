@@ -7,6 +7,7 @@ import pandas as pd
 
 
 def local_datetime_index(index, timezone="Europe/Berlin"):
+    """Convert naive UTC or timezone-aware snapshots to the requested timezone."""
     datetime_index = pd.DatetimeIndex(index)
     if datetime_index.tz is None:
         datetime_index = datetime_index.tz_localize("UTC")
@@ -14,10 +15,12 @@ def local_datetime_index(index, timezone="Europe/Berlin"):
 
 
 def local_hours(index, timezone="Europe/Berlin"):
+    """Return hour labels in the requested local timezone."""
     return local_datetime_index(index, timezone).hour
 
 
 def ac_usage_factors(index, ac):
+    """Return configured AC usage multipliers aligned to the snapshots."""
     profile = ac.get("usage_profile") or {}
     if not profile.get("enabled", False):
         return pd.Series(1.0, index=index, dtype=float)

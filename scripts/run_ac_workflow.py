@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def deep_merge(base, override):
+    """Recursively merge configuration mappings without mutating the inputs."""
     merged = copy.deepcopy(base)
     for key, value in override.items():
         if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
@@ -41,6 +42,7 @@ def write_yaml(path, data):
 
 
 def load_base_config(repo_root, configfiles):
+    """Load project defaults, solver defaults and user configuration overrides."""
     repo_root = Path(repo_root)
     config = read_yaml(repo_root / "config.default.yaml")
     config = deep_merge(config, read_yaml(repo_root / "configs/solving.default.yaml"))
@@ -62,6 +64,7 @@ def scenario_label(share, baseline_share):
 
 
 def normalize_shares(shares, baseline_share):
+    """Validate, deduplicate and sort shares with the baseline first."""
     if not shares:
         raise ValueError("At least one AC scenario share is required.")
     baseline_share = float(baseline_share)
@@ -108,6 +111,7 @@ def study_paths(repo_root, study_name):
 def build_scenario_config(
     base_config, share, paths, custom_busmap, solver_threads=None
 ):
+    """Create an annual scenario config with a shared workflow identity."""
     workflow = base_config["ac_workflow"]
     annual = workflow["annual"]
     clusters = int(annual["clusters"])
@@ -149,6 +153,7 @@ def build_scenario_config(
 
 
 def network_paths(repo_root, config):
+    """Return the Snakemake input and output paths for a scenario config."""
     repo_root = Path(repo_root)
     scenario = config["scenario"]
     simpl = str(scenario["simpl"][0])
@@ -235,6 +240,7 @@ def parse_args():
 
 
 def main():
+    """Run annual and dispatch stages for all configured AC scenarios."""
     args = parse_args()
     if args.cores < 1 or (args.solver_threads is not None and args.solver_threads < 1):
         raise SystemExit("cores and solver-threads must be positive integers.")

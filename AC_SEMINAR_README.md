@@ -139,6 +139,8 @@ Für den Dispatch werden drei archivierte Netze kombiniert:
 - das vorbereitete Jahresnetz für statische Einstellungen und globale Constraints,
 - das gelöste Jahresnetz für die optimalen Kapazitäten.
 
+Statische Komponenten, die erst in `prepare_network` entstehen (beispielsweise zusätzliche Carrier oder globale Constraints), werden aus dem Jahresnetz übernommen. Nur fehlende dynamische Profile lösen einen Fehler aus.
+
 Das ist notwendig, weil das gelöste 6h-Netz die ursprünglichen Stundenprofile nicht mehr enthält. `CO2Limit` und `GasLimit` werden mit dem Verhältnis der Dispatch- zu Jahresstunden skaliert. Der Dispatch bricht bei einem nicht optimalen Solve-Status ab.
 
 ## Ergebnisse

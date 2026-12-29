@@ -100,9 +100,42 @@ class TestPrepareACDispatch(unittest.TestCase):
         self.assertEqual(prepared.generators.at["gen", "p_nom_max"], 150.0)
         self.assertEqual(prepared.global_constraints.at["CO2Limit", "constant"], 4380.0)
 
+    def test_static_annual_components_do_not_require_hourly_counterparts(self):
+        hourly = make_network()
+        prepared = make_network(freq="6h", periods=8)
+        prepared.add("Carrier", ["H2 electrolysis", "H2 fuel cell"])
+        prepared.add("GlobalConstraint", "GasLimit", constant=100.0, sense="<=")
+
+        prepared = copy_hourly_time_series(prepared, hourly)
+
+        self.assertIn("H2 electrolysis", prepared.carriers.index)
+        self.assertIn("H2 fuel cell", prepared.carriers.index)
+        self.assertIn("GasLimit", prepared.global_constraints.index)
+        self.assertTrue(prepared.snapshots.equals(hourly.snapshots))
+        self.assertEqual(
+            prepared.loads_t.p_set.iloc[0, 0], hourly.loads_t.p_set.iloc[0, 0]
+        )
+
+    def test_missing_dynamic_profiles_still_raise(self):
+        hourly = make_network()
+        prepared = make_network(freq="6h", periods=8)
+        prepared.add(
+            "Generator",
+            "new_gen",
+            bus="b0",
+            carrier="AC",
+            p_nom=50.0,
+            p_max_pu=pd.Series(0.5, index=prepared.snapshots),
+        )
+
+        with self.assertRaisesRegex(ValueError, "new_gen"):
+            copy_hourly_time_series(prepared, hourly)
+
     def test_netcdf_roundtrip(self):
         hourly = make_network()
         prepared = make_network(freq="6h", periods=8)
+        prepared.add("Carrier", ["H2 electrolysis", "H2 fuel cell"])
+        prepared.add("GlobalConstraint", "GasLimit", constant=100.0, sense="<=")
         solved = prepared.copy()
         solved.generators["p_nom_opt"] = 150.0
         solved.lines["s_nom_opt"] = 180.0
@@ -130,6 +163,9 @@ class TestPrepareACDispatch(unittest.TestCase):
         self.assertEqual(network.generators.at["gen", "p_nom"], 150.0)
         self.assertTrue(network.meta["ac_dispatch"]["capacities_fixed"])
         self.assertEqual(network.meta["ac_dispatch"]["dispatch_hours"], 24.0)
+        self.assertIn("H2 electrolysis", network.carriers.index)
+        self.assertIn("H2 fuel cell", network.carriers.index)
+        self.assertIn("GasLimit", network.global_constraints.index)
 
     def test_min_cluster_wildcard_uses_standard_land_use_constraint(self):
         for clusters, move_only_expected in (("min", False), ("20m", True)):

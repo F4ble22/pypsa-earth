@@ -65,18 +65,25 @@ def fix_optimal_capacities(network, solved_network):
 
 
 def copy_hourly_time_series(network, hourly_network):
-    """Copy dynamic panels and snapshot weightings from an hourly network."""
+    """Copy hourly dynamic panels while retaining static annual components."""
     network.set_snapshots(hourly_network.snapshots)
     for component in network.iterate_components():
         hourly_frame = getattr(hourly_network, component.list_name)
+        hourly_panel = getattr(hourly_network, component.list_name + "_t")
         missing = component.df.index.difference(hourly_frame.index)
         if not missing.empty:
-            raise ValueError(
-                f"{component.name} components missing from hourly network: {missing.tolist()}"
-            )
+            missing_dynamic = set()
+            for key, target_frame in component.pnl.items():
+                if target_frame.empty:
+                    continue
+                required = target_frame.columns.intersection(missing)
+                missing_dynamic.update(required.difference(hourly_panel[key].columns))
+            if missing_dynamic:
+                raise ValueError(
+                    f"{component.name} components with dynamic profiles missing from hourly network: {sorted(missing_dynamic)}"
+                )
 
         target_panel = getattr(network, component.list_name + "_t")
-        hourly_panel = getattr(hourly_network, component.list_name + "_t")
         for key, target_frame in list(component.pnl.items()):
             hourly_frame = hourly_panel[key]
             columns = (

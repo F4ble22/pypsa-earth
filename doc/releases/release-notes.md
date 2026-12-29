@@ -30,6 +30,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix AC workflow startup and automatic minimum clustering, including Snakemake target parsing and `min` handling in land-use constraints [PR #1](https://github.com/F4ble22/pypsa-earth/pull/1)
 
+* Fix AC dispatch preparation when static carriers or constraints in the annual network are absent from the hourly pre-prepare network [PR #1](https://github.com/F4ble22/pypsa-earth/pull/1)
+
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
 
 * Fix logging calls in `monte_carlo` and `prepare_transport_data_input` that passed values without a `%s` placeholder and printed a logging error instead of the message [PR #2135](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2135)

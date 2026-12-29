@@ -23,6 +23,7 @@ import os
 import numpy as np
 import pandas as pd
 import pypsa
+from ac_utils import local_hours
 
 
 def extract_de_prices(network_path: str) -> pd.DataFrame:
@@ -78,10 +79,12 @@ def extract_de_prices(network_path: str) -> pd.DataFrame:
     return df
 
 
-def compute_price_metrics(price_df: pd.DataFrame) -> dict:
+def compute_price_metrics(
+    price_df: pd.DataFrame, timezone: str = "Europe/Berlin"
+) -> dict:
     """Berechnet Kennzahlen für Strompreise."""
     p = price_df["price_eur_mwh"]
-    hours = price_df.index.hour
+    hours = local_hours(price_df.index, timezone)
 
     # Negative Mittagspreise (11-15 Uhr)
     midday = p[(hours >= 11) & (hours <= 15)]
@@ -92,6 +95,7 @@ def compute_price_metrics(price_df: pd.DataFrame) -> dict:
     peak_19h = p[hours == 19]
 
     return {
+        "timezone": timezone,
         "mean_price": p.mean(),
         "median_price": p.median(),
         "p95_price": p.quantile(0.95),
@@ -113,16 +117,20 @@ def compute_price_metrics(price_df: pd.DataFrame) -> dict:
     }
 
 
-def analyze_scenario(network_path: str, label: str) -> dict:
+def analyze_scenario(
+    network_path: str, label: str, timezone: str = "Europe/Berlin"
+) -> dict:
     """Analysiert ein einzelnes Szenario."""
     price_df = extract_de_prices(network_path)
-    metrics = compute_price_metrics(price_df)
+    metrics = compute_price_metrics(price_df, timezone)
     metrics["scenario"] = label
     metrics["network"] = os.path.basename(network_path)
     return metrics, price_df
 
 
-def compare_scenarios(network_paths: dict) -> pd.DataFrame:
+def compare_scenarios(
+    network_paths: dict, timezone: str = "Europe/Berlin"
+) -> pd.DataFrame:
     """
     Vergleicht mehrere Szenarien.
 
@@ -135,7 +143,7 @@ def compare_scenarios(network_paths: dict) -> pd.DataFrame:
     all_prices = {}
 
     for label, path in network_paths.items():
-        metrics, price_df = analyze_scenario(path, label)
+        metrics, price_df = analyze_scenario(path, label, timezone)
         all_metrics.append(metrics)
         all_prices[label] = price_df
 
@@ -157,6 +165,7 @@ def main():
         "--output-dir", default="results/analysis", help="Ausgabeverzeichnis"
     )
     parser.add_argument("--plot", action="store_true", help="Plots erstellen")
+    parser.add_argument("--timezone", default="Europe/Berlin")
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
@@ -170,7 +179,7 @@ def main():
             path = item
         network_paths[label] = path
 
-    metrics_df, all_prices = compare_scenarios(network_paths)
+    metrics_df, all_prices = compare_scenarios(network_paths, args.timezone)
     metrics_df.to_csv(os.path.join(args.output_dir, "price_metrics_comparison.csv"))
     print("\n=== Strompreis-Kennzahlen Szenarienvergleich ===")
     print(metrics_df.round(2).to_string())
@@ -182,7 +191,9 @@ def main():
     # Durchschnittlicher Tagesgang
     hourly_avg = pd.DataFrame(
         {
-            label: df.groupby(df.index.hour)["price_eur_mwh"].mean()
+            label: df.groupby(local_hours(df.index, args.timezone))[
+                "price_eur_mwh"
+            ].mean()
             for label, df in all_prices.items()
         }
     )

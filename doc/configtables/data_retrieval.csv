@@ -9,4 +9,4 @@ enable,,,
 -- build_cutout,bool,"{true, false}",Build cutouts via ``build_cutout``; requires CDS API key and uses ``snapshots`` and ``countries``.
 -- build_natura_raster,bool,"{true, false}",Build exclusion raster ``natura.tiff`` via ``build_natura_raster``.
 -- progress_bar,bool,"{true, false}",Show progress bars during long downloads and builds.
--- custom_busmap,bool,"{true, false}","Use ``data/custom_busmap_elec_s{simpl}_{clusters}.csv`` instead of the clustering busmap algorithm."
+-- custom_busmap,bool,"{true, false}","Use the path in ``clustering.custom_busmap_path`` instead of the clustering busmap algorithm. The default is ``data/custom_busmap_elec_s{simpl}_{clusters}.csv``."

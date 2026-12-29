@@ -172,7 +172,7 @@ def prepare_network(n, solve_opts, config):
         n.set_snapshots(n.snapshots[:nhours])
         n.snapshot_weightings[:] = 8760.0 / nhours
 
-    if snakemake.config["foresight"] == "myopic":
+    if config["foresight"] == "myopic":
         add_land_use_constraint(n)
 
     return n
@@ -757,10 +757,9 @@ def hydrogen_temporal_constraint(
     ValueError
         If an unsupported `time_period` is provided.
     """
-    temporal_matching_carriers = snakemake.params.policy_config["hydrogen"][
-        "temporal_matching_carriers"
-    ]
-    allowed_excess = snakemake.params.policy_config["hydrogen"]["allowed_excess"]
+    policy = n.config["policy_config"]["hydrogen"]
+    temporal_matching_carriers = policy["temporal_matching_carriers"]
+    allowed_excess = policy["allowed_excess"]
 
     # Generation
     res_gen_index = n.generators.loc[
@@ -797,9 +796,7 @@ def hydrogen_temporal_constraint(
         res = res + store
 
     # Electrolysis
-    matching_technologies = snakemake.params.policy_config["hydrogen"][
-        "matching_technologies"
-    ]
+    matching_technologies = policy["matching_technologies"]
     electrolysis_index = n.links.index[n.links.carrier.isin(matching_technologies)]
 
     link_p = n.model["Link-p"]
@@ -925,8 +922,8 @@ def set_h2_colors(n):
 
     total_pink = (weightings_pink * pink_h2).sum().sum()
 
-    rhs_blue = load_h2 * snakemake.config["sector"]["hydrogen"]["blue_share"]
-    rhs_pink = load_h2 * snakemake.config["sector"]["hydrogen"]["pink_share"]
+    rhs_blue = load_h2 * n.config["sector"]["hydrogen"]["blue_share"]
+    rhs_pink = load_h2 * n.config["sector"]["hydrogen"]["pink_share"]
 
     n.model.add_constraints(total_blue == rhs_blue, name="blue_h2_share")
 
@@ -1060,11 +1057,11 @@ def extra_functionality(n, snapshots):
     add_battery_constraints(n)
     add_lossy_bidirectional_link_constraints(n)
 
-    additionality = snakemake.params.policy_config["hydrogen"]["additionality"]
-    ref_for_additionality = snakemake.params.policy_config["hydrogen"]["is_reference"]
-    temportal_matching_period = snakemake.params.policy_config["hydrogen"][
-        "temporal_matching"
-    ]
+    policy = config["policy_config"]["hydrogen"]
+    n_ref = getattr(n, "n_ref", None)
+    additionality = policy["additionality"]
+    ref_for_additionality = policy["is_reference"]
+    temportal_matching_period = policy["temporal_matching"]
 
     if temportal_matching_period == "no_temporal_matching":
         logger.info("no h2 temporal constraint set")
@@ -1092,20 +1089,18 @@ def extra_functionality(n, snapshots):
             'H2 export constraint is invalid, check config["policy_config"]'
         )
 
-    if snakemake.config["sector"]["hydrogen"]["network"]:
-        if snakemake.config["sector"]["hydrogen"]["network_limit"]:
-            add_h2_network_cap(
-                n, snakemake.config["sector"]["hydrogen"]["network_limit"]
-            )
+    if config["sector"]["hydrogen"]["network"]:
+        if config["sector"]["hydrogen"]["network_limit"]:
+            add_h2_network_cap(n, config["sector"]["hydrogen"]["network_limit"])
 
-    if snakemake.config["sector"]["hydrogen"]["set_color_shares"]:
+    if config["sector"]["hydrogen"]["set_color_shares"]:
         logger.info("setting H2 color mix")
         set_h2_colors(n)
 
     add_co2_sequestration_limit(n, snapshots)
 
 
-def solve_network(n, config, solving, **kwargs):
+def solve_network(n, config, solving, opts=None, **kwargs):
     set_of_options = solving["solver"]["options"]
     cf_solving = solving["options"]
 
@@ -1122,7 +1117,7 @@ def solve_network(n, config, solving, **kwargs):
 
     # add to network for extra_functionality
     n.config = config
-    n.opts = opts
+    n.opts = opts or []
 
     if skip_iterations:
         status, condition = n.optimize(**kwargs)
@@ -1133,6 +1128,9 @@ def solve_network(n, config, solving, **kwargs):
         status, condition = n.optimize.optimize_transmission_expansion_iteratively(
             **kwargs
         )
+
+    n.solve_status = status
+    n.solve_condition = condition
 
     if status != "ok":  # and not rolling_horizon:
         logger.warning(
@@ -1197,12 +1195,14 @@ if __name__ == "__main__":
     else:
         n_ref = None
 
-    n = prepare_network(n, solve_opts, config=solve_opts)
+    n.n_ref = n_ref
+    n = prepare_network(n, solve_opts, config=snakemake.config)
 
     n = solve_network(
         n,
         config=snakemake.config,
         solving=snakemake.params.solving,
+        opts=opts,
         log_fn=snakemake.log.solver,
     )
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))

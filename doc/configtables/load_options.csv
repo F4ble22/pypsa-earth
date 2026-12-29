@@ -3,3 +3,7 @@ source,--,"{gegis, demcast}","Load dataset provider. ``gegis``: bundled GEGIS SS
 weather_year,--,"YYYY (past year)","Calendar year of the load time series. Must lie within the ``snapshots`` date range. Available years depend on ``source`` (see ``source`` row)."
 prediction_year,--,"YYYY (past or future)","Future demand scenario year (GDP and population); used only when ``source`` is ``gegis``. Selects the path segment under ``data/ssp2-2.6/<prediction_year>/``."
 scale,--,float or dict,"Multiplier for all load time series (e.g. ``2`` doubles demand), or per-country factors via a dict with optional ``DEFAULT`` key."
+ac,--,dict,"Additional air-conditioning demand settings, including target and baseline penetration, temperature threshold, cutout and calibrated peak load per percentage point."
+-- timezone,,IANA timezone,"Timezone used for optional AC usage profiles and result analysis; naive snapshots are interpreted as UTC."
+-- usage_profile.enabled,bool,"{True, False}",Activates optional hourly multipliers on cooling degree hours. Disabled by default.
+-- usage_profile.hourly_factors,,mapping or list of 24 floats,"Optional non-negative multipliers by local hour. Missing mapping entries default to 1. Factors are applied before profile normalization."

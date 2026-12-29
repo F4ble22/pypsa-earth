@@ -20,7 +20,6 @@ How it runs:
     - Manually: python doc/assets/scripts/extract_config_snippets.py
 """
 
-import re
 from pathlib import Path
 
 # config.default.yaml, plus any files sections were split out to (see the
@@ -42,28 +41,26 @@ def extract_yaml_section(yaml_content, section_key, subsection=None):
     lines = yaml_content.split("\n")
     section_lines = []
     in_section = False
-    section_indent = None
-
     target_key = subsection if subsection else section_key
+    target = f"{target_key}:"
+    matching_indents = [
+        len(line) - len(line.lstrip()) for line in lines if line.strip() == target
+    ]
+    if not matching_indents:
+        return ""
+    section_indent = min(matching_indents)
 
     for line in lines:
-        # Check if we're starting the target section
-        if re.match(rf"^{re.escape(target_key)}:", line.strip()):
-            in_section = True
-            section_indent = len(line) - len(line.lstrip())
-            section_lines.append(line)
+        current_indent = len(line) - len(line.lstrip())
+        if not in_section:
+            if line.strip() == target and current_indent == section_indent:
+                in_section = True
+                section_lines.append(line)
             continue
 
-        if in_section:
-            # A non-empty line at the same or lower indentation starts the
-            # next sibling section. This includes separator comments, which
-            # belong to the following section rather than the current snippet.
-            if line.strip():
-                current_indent = len(line) - len(line.lstrip())
-                if current_indent <= section_indent:
-                    break
-
-            section_lines.append(line)
+        if line.strip() and current_indent <= section_indent:
+            break
+        section_lines.append(line)
 
     return "\n".join(section_lines)
 
@@ -98,6 +95,7 @@ def main():
         "osm": ["osm"],
         "base_network": ["base_network"],
         "load_options": ["load_options"],
+        "ac_workflow": ["ac_workflow"],
         "electricity": ["electricity"],
         "lines": ["lines"],
         "links": ["links"],

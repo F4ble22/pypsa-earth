@@ -1,0 +1,27 @@
+ac_workflow:
+  study_name: "de-cooling-2030"
+  shares: [0.19, 0.35, 0.50]
+  optional_shares: [0.40, 0.45]
+  planning_horizon: 2030
+  solver_threads: 4
+  analysis_timezone: "Europe/Berlin"
+  annual:
+    clusters: 20
+    ll: "copt"
+    opts: "Co2L-6h"
+    snapshots:
+      start: "2013-01-01"
+      end: "2014-01-01"
+      inclusive: "left"
+    overrides: {}
+  dispatch:
+    start: "2013-07-01"
+    end: "2013-08-01"
+    inclusive: "left"
+  clustering:
+    focus_weights:
+      DE: 0.5
+    n_init: 20
+    max_iter: 1000
+    tol: 0.0001
+    random_state: 0

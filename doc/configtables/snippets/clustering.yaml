@@ -15,6 +15,10 @@ clustering:
     exclude_carriers: []
     algorithm: kmeans
     feature: solar+onwind-time
+    n_init: 20
+    max_iter: 1000
+    tol: 0.0001
+    random_state: 0
   aggregation_strategies:
     generators: # use "min" for more conservative assumptions
       p_nom: sum
@@ -31,9 +35,12 @@ clustering:
       efficiency: mean
       build_year: mean
       lifetime: mean
+    lines:
+      country: first
     one_ports: # storage units and loads
       StorageUnit:
         build_year: mean
         lifetime: mean
   focus_weights: false # false: use distribute_cluster; or {country_or_subregion: share} e.g. NG: 0.4 (shares must sum to <= 1)
+  custom_busmap_path: "data/custom_busmap_elec_s{simpl}_{clusters}.csv"
   out_logging: true # When "True", logging is printed to console

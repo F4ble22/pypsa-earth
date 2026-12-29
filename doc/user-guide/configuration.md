@@ -291,6 +291,14 @@ Specifies the options to estimate future electricity demand (load). Different ye
 
 The snapshots date range (`snapshots\start` - `snapshots\end`) must be in the `weather_year`.
 
+### ac_workflow
+
+Configures the two-stage AC scenario runner with annual capacity expansion followed by hourly summer dispatch. See `AC_SEMINAR_README.md` for the scenario design, runtime settings and result files.
+
+```yaml
+--8<-- "configtables/snippets/ac_workflow.yaml"
+```
+
 ### electricity
 
 Specifies the options for the rule `add_electricity`. This includes options across several features, including but not limited to: voltage levels, electricity carriers available, renewable capacity estimation, operational reserve, storage parameters. See the table below for more details.

@@ -630,7 +630,7 @@ def add_RES_constraints(n, res_share, config):
 
 
 def add_land_use_constraint(n):
-    if "m" in snakemake.wildcards.clusters:
+    if snakemake.wildcards.clusters.endswith("m"):
         _add_land_use_constraint_m(n)
     else:
         _add_land_use_constraint(n)

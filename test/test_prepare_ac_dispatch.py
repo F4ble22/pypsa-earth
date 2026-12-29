@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pandas as pd
 import pypsa
@@ -14,6 +16,7 @@ import pypsa
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import solve_network as solve_network_module
 from prepare_ac_dispatch import (
     copy_hourly_time_series,
     fix_optimal_capacities,
@@ -127,6 +130,28 @@ class TestPrepareACDispatch(unittest.TestCase):
         self.assertEqual(network.generators.at["gen", "p_nom"], 150.0)
         self.assertTrue(network.meta["ac_dispatch"]["capacities_fixed"])
         self.assertEqual(network.meta["ac_dispatch"]["dispatch_hours"], 24.0)
+
+    def test_min_cluster_wildcard_uses_standard_land_use_constraint(self):
+        for clusters, move_only_expected in (("min", False), ("20m", True)):
+            with self.subTest(clusters=clusters):
+                snakemake = SimpleNamespace(
+                    wildcards=SimpleNamespace(clusters=clusters)
+                )
+                with (
+                    patch.object(
+                        solve_network_module, "snakemake", snakemake, create=True
+                    ),
+                    patch.object(
+                        solve_network_module, "_add_land_use_constraint"
+                    ) as standard,
+                    patch.object(
+                        solve_network_module, "_add_land_use_constraint_m"
+                    ) as move_only,
+                ):
+                    network = object()
+                    solve_network_module.add_land_use_constraint(network)
+                    self.assertEqual(move_only.called, move_only_expected)
+                    self.assertEqual(standard.called, not move_only_expected)
 
     @unittest.skipUnless(importlib.util.find_spec("highspy"), "HiGHS is not installed")
     def test_small_highs_dispatch(self):

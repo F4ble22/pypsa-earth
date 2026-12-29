@@ -108,15 +108,30 @@ def study_paths(repo_root, study_name):
     }
 
 
+def normalize_clusters(value):
+    """Return a positive cluster count or the automatic ``min`` wildcard."""
+    if isinstance(value, str) and value.strip() == "min":
+        return "min"
+    try:
+        clusters = int(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            "ac_workflow.annual.clusters must be a positive integer or 'min'."
+        ) from error
+    if clusters < 1:
+        raise ValueError(
+            "ac_workflow.annual.clusters must be a positive integer or 'min'."
+        )
+    return clusters
+
+
 def build_scenario_config(
     base_config, share, paths, custom_busmap, solver_threads=None
 ):
     """Create an annual scenario config with a shared workflow identity."""
     workflow = base_config["ac_workflow"]
     annual = workflow["annual"]
-    clusters = int(annual["clusters"])
-    if clusters < 1:
-        raise ValueError("ac_workflow.annual.clusters must be a positive integer.")
+    clusters = normalize_clusters(annual["clusters"])
     config = deep_merge(base_config, annual.get("overrides") or {})
     config["run"]["name"] = paths["shared_run_name"]
     config["run"]["shared_cutouts"] = True

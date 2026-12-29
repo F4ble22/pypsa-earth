@@ -39,6 +39,6 @@ aggregation_strategies,,,
 -- -- StorageUnit,,,
 -- -- -- build_year,,"{min, mean, max, sum}",Indicates how the build_year of the aggregated StorageUnit is computed from the original build_year values.
 -- -- -- lifetime,,"{min, mean, max, sum}",Indicates how the lifetime of the aggregated StorageUnit is computed from the original lifetime values.
-focus_weights,,Dict consisting of {country: share} such as {NG: 0.4},"When specified, set the share of nodes allocated to each country. The sum of focus weights must be less than or equal to 1."
+focus_weights,,Dict consisting of {country: share} such as {NG: 0.4},"When specified, set the share of nodes allocated to each country. The sum of focus weights must be less than or equal to 1. With ``clusters: min``, every country/subnetwork group receives one cluster, so the requested shares cannot be guaranteed."
 custom_busmap_path,,path,Optional custom busmap input path when ``enable.custom_busmap`` is true. Wildcards such as ``{simpl}`` and ``{clusters}`` are supported.
 out_logging,bool,"{True, False}",True: Logging is printed to the console.

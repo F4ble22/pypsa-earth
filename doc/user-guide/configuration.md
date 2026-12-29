@@ -293,7 +293,7 @@ The snapshots date range (`snapshots\start` - `snapshots\end`) must be in the `w
 
 ### ac_workflow
 
-Configures the two-stage AC scenario runner with annual capacity expansion followed by hourly summer dispatch. See `AC_SEMINAR_README.md` for the scenario design, runtime settings and result files.
+Configures the two-stage AC scenario runner with annual capacity expansion followed by hourly summer dispatch. See `AC_SEMINAR_README.md` for the scenario design, runtime settings and result files. With `ac_workflow.annual.clusters: "min"`, PyPSA-Earth determines the minimum number of clusters from the country/subnetwork groups in the actual network. At this minimum, each group receives one cluster, so `focus_weights` cannot guarantee a particular country share; use a higher positive integer for a more detailed spatial resolution.
 
 ```yaml
 --8<-- "configtables/snippets/ac_workflow.yaml"

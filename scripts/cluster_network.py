@@ -346,6 +346,9 @@ def distribute_clusters(
         distribution_factor.sum(), 1.0, rtol=1e-3
     ), f"Country weights L must sum up to 1.0 when distributing clusters. Is {distribution_factor.sum()}."
 
+    if n_clusters == len(N):
+        return pd.Series(1, index=distribution_factor.index, dtype=int)
+
     m = linopy.Model()
     # Fix: linopy 0.9.x kann keine MultiIndex coords verarbeiten -> zu einfachem Index kombinieren
     original_index = distribution_factor.index

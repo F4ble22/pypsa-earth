@@ -64,7 +64,7 @@ ac_workflow:
   solver_threads: 4
   analysis_timezone: "Europe/Berlin"
   annual:
-    clusters: 20
+    clusters: "min"
     ll: "copt"
     opts: "Co2L-6h"
     snapshots:
@@ -86,8 +86,8 @@ ac_workflow:
 ```
 
 - `scenario.opts` steuert beim Strommodell die zeitliche Auflösung. `scenario.sopts` ist nur für sektorgekoppelte Läufe relevant.
-- `annual.clusters` und `annual.opts` sind Screening-Defaults. Für finale Netzaussagen können Auflösung und Clusterzahl erhöht werden.
-- `clustering.focus_weights` reserviert hier 50 % der Cluster für Deutschland; die übrigen werden nach Last auf die Nachbarländer verteilt.
+- `annual.clusters: "min"` lässt PyPSA-Earth die minimale Clusterzahl aus dem tatsächlichen Netz bestimmen. Bei deinem aktuellen Netz sind das 47 Cluster. Für finale Netzaussagen kannst du stattdessen eine höhere positive Ganzzahl setzen; `annual.opts` bleibt ein Screening-Default.
+- `clustering.focus_weights` soll 50 % der Cluster für Deutschland reservieren. Bei `min` erhält jedoch jede Land-/Subnetz-Gruppe genau einen Cluster; die 50-%-Verteilung ist daher nicht garantiert. Für eine gezielte Deutschland-Vertiefung ist eine höhere numerische Clusterzahl erforderlich.
 - `n_init`, `max_iter` und `tol` reduzieren die K-Means-Vorverarbeitung. Sie werden aus `ac_workflow.clustering` in die eigentliche Clustering-Konfiguration übernommen.
 - `solver_threads` setzt die Threads des ausgewählten Solver-Presets. `--cores` steuert dagegen die Parallelität von Snakemake. Beide Werte sollten anhand eines einzelnen Laufs und des verfügbaren RAM bestimmt werden.
 - `annual.overrides` erlaubt zusätzliche Deep-Merged-Overrides, beispielsweise eine reduzierte Speicherauswahl für ein Screening. Kritische Angaben wie Run-Name, Szenariojahr, Snapshots, Clusterzahl und Baseline-Durchdringung werden anschließend vom Runner wieder auf die Workflow-Werte gesetzt.

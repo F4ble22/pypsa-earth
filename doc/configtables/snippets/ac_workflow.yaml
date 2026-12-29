@@ -6,7 +6,7 @@ ac_workflow:
   solver_threads: 4
   analysis_timezone: "Europe/Berlin"
   annual:
-    clusters: 20
+    clusters: "min" # automatic minimum; set a positive integer for higher spatial resolution
     ll: "copt"
     opts: "Co2L-6h"
     snapshots:

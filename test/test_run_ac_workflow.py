@@ -13,6 +13,7 @@ from run_ac_workflow import (
     build_scenario_config,
     load_base_config,
     network_paths,
+    normalize_clusters,
     normalize_shares,
     scenario_label,
     snakemake_command,
@@ -55,7 +56,7 @@ class TestRunACWorkflow(unittest.TestCase):
         )
         self.assertEqual(config["run"]["name"], "ac-workflow/unit/shared")
         self.assertEqual(config["scenario"]["opts"], ["Co2L-6h"])
-        self.assertEqual(config["scenario"]["clusters"], [20])
+        self.assertEqual(config["scenario"]["clusters"], ["min"])
         self.assertEqual(config["snapshots"]["start"], "2013-01-01")
         self.assertEqual(config["load_options"]["ac"]["target_share"], 0.50)
         self.assertTrue(config["enable"]["custom_busmap"])
@@ -78,7 +79,7 @@ class TestRunACWorkflow(unittest.TestCase):
             "load_options": {"ac": {"baseline_share": 0.50}},
         }
         scenario = build_scenario_config(config, 0.35, self.paths, False)
-        self.assertEqual(scenario["scenario"]["clusters"], [20])
+        self.assertEqual(scenario["scenario"]["clusters"], ["min"])
         self.assertEqual(scenario["load_options"]["ac"]["baseline_share"], 0.19)
         self.assertEqual(
             scenario["electricity"]["extendable_carriers"]["Store"], ["battery"]
@@ -102,8 +103,23 @@ class TestRunACWorkflow(unittest.TestCase):
             ],
         )
 
-    def test_network_paths_match_snakemake_outputs(self):
+    def test_min_cluster_wildcard_is_preserved(self):
+        self.assertEqual(normalize_clusters("min"), "min")
+        self.assertEqual(normalize_clusters("20"), 20)
+        with self.assertRaisesRegex(ValueError, "positive integer or 'min'"):
+            normalize_clusters(0)
+
         config = build_scenario_config(self.base_config, 0.35, self.paths, False)
+        paths = network_paths(ROOT, config)
+        self.assertEqual(config["scenario"]["clusters"], ["min"])
+        self.assertEqual(paths["hourly"].name, "elec_s_min_ec_2030.nc")
+        self.assertEqual(paths["prepared"].name, "elec_s_min_ec_lcopt_Co2L-6h_2030.nc")
+        self.assertEqual(paths["busmap"].name, "busmap_elec_s_min.csv")
+
+    def test_network_paths_match_snakemake_outputs(self):
+        base_config = load_base_config(ROOT, [])
+        base_config["ac_workflow"]["annual"]["clusters"] = 20
+        config = build_scenario_config(base_config, 0.35, self.paths, False)
         paths = network_paths(ROOT, config)
         self.assertEqual(paths["hourly"].name, "elec_s_20_ec_2030.nc")
         self.assertEqual(paths["prepared"].name, "elec_s_20_ec_lcopt_Co2L-6h_2030.nc")

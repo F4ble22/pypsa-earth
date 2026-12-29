@@ -28,7 +28,7 @@ countries: ["DE", "FR", "PL", "NL", "CZ", "AT", "CH", "DK", "BE", "LU"] # ISO co
 foresight: overnight # "myopic" or "overnight"
 
 run:
-  name: "de-cooling-reference-35" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
+  name: "de-cooling-reference-35-3h" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
   sector_name: "" # optional; sector-coupling only — subfolder under results_dir/
   shared_cutouts: true # true: cutouts/ shared across runs; false: cutouts/{name}/ per run
   allow_scenario_failure: false # If True, the workflow will continue even if a scenario in run_scenario fails
@@ -41,7 +41,7 @@ scenario:
   # ohne "Co2L"-Wildcard: kein CO2-Deckel, Emissionen sind Ergebnisgroesse (fuer AC/CO2-Vergleichsstudien)
   planning_horizons: # investment years for myopic; costs year for overnight
   - 2030
-  sopts: ["1h"]
+  sopts: ["3h"]
 
 snapshots:
   start: "2013-01-01"

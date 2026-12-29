@@ -200,6 +200,23 @@ def run_command(command, repo_root, dry_run=False):
         raise RuntimeError(f"Executable not found: {command[0]}") from error
 
 
+def snakemake_command(configfile, cores):
+    """Build a Snakemake command with the target outside variadic options."""
+    return [
+        "snakemake",
+        "solve_all_networks",
+        "--configfile",
+        configfile,
+        "--cores",
+        cores,
+        "--rerun-triggers",
+        "mtime",
+        "params",
+        "input",
+        "code",
+    ]
+
+
 def copy_required(source, destination, dry_run=False):
     source = Path(source)
     destination = Path(destination)
@@ -322,19 +339,7 @@ def main():
             if not args.dry_run:
                 write_yaml(scenario_config_path, config)
             run_command(
-                [
-                    "snakemake",
-                    "--configfile",
-                    scenario_config_path,
-                    "--cores",
-                    args.cores,
-                    "--rerun-triggers",
-                    "mtime",
-                    "params",
-                    "input",
-                    "code",
-                    "solve_all_networks",
-                ],
+                snakemake_command(scenario_config_path, args.cores),
                 ROOT,
                 args.dry_run,
             )

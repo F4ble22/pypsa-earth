@@ -15,6 +15,7 @@ from run_ac_workflow import (
     network_paths,
     normalize_shares,
     scenario_label,
+    snakemake_command,
     study_paths,
 )
 
@@ -81,6 +82,24 @@ class TestRunACWorkflow(unittest.TestCase):
         self.assertEqual(scenario["load_options"]["ac"]["baseline_share"], 0.19)
         self.assertEqual(
             scenario["electricity"]["extendable_carriers"]["Store"], ["battery"]
+        )
+
+    def test_snakemake_target_is_outside_rerun_triggers(self):
+        self.assertEqual(
+            snakemake_command("scenario.yaml", 4),
+            [
+                "snakemake",
+                "solve_all_networks",
+                "--configfile",
+                "scenario.yaml",
+                "--cores",
+                4,
+                "--rerun-triggers",
+                "mtime",
+                "params",
+                "input",
+                "code",
+            ],
         )
 
     def test_network_paths_match_snakemake_outputs(self):

@@ -124,6 +124,32 @@ class TestACDemand(unittest.TestCase):
 
         pd.testing.assert_frame_equal(result - self.demand, expected)
 
+    def test_usage_profile_preserves_calibrated_peak(self):
+        ac = self.ac | {
+            "timezone": "Europe/Berlin",
+            "usage_profile": {
+                "enabled": True,
+                "hourly_factors": {2: 0.5, 3: 1.0, 4: 2.0},
+            },
+        }
+        result = self.run_ac(
+            ac,
+            [
+                [30.0, 30.0, 40.0],
+                [30.0, 30.0, 40.0],
+                [30.0, 30.0, 40.0],
+            ],
+        )
+        delta = result - self.demand
+        expected_total = 12_944.0 * pd.Series([0.25, 0.5, 1.0], index=self.index)
+        pd.testing.assert_series_equal(
+            delta[["DE1", "DE2"]].sum(axis=1),
+            expected_total,
+            check_names=False,
+        )
+        self.assertEqual(delta["FR1"].sum(), 0.0)
+        self.assertAlmostEqual(delta[["DE1", "DE2"]].sum(axis=1).max(), 12_944.0)
+
     def test_no_cooling_demand_produces_zero_additional_load(self):
         result = self.run_ac(
             self.ac,
@@ -152,6 +178,9 @@ class TestACDemand(unittest.TestCase):
         self.assertEqual(ac["countries"], ["DE"])
         self.assertEqual(ac["cutout"], "cutouts/cutout-2013-era5.nc")
         self.assertEqual(ac["t_set"], 297.15)
+        self.assertEqual(config["scenario"]["opts"], ["Co2L-6h"])
+        self.assertEqual(config["ac_workflow"]["shares"], [0.19, 0.35, 0.50])
+        self.assertEqual(config["ac_workflow"]["optional_shares"], [0.40, 0.45])
 
 
 if __name__ == "__main__":

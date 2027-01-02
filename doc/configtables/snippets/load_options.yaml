@@ -11,3 +11,7 @@ load_options:
     target_share: 0.35
     baseline_share: 0.19
     peak_gw_per_pp: 0.809
+    timezone: "Europe/Berlin"
+    usage_profile:
+      enabled: false
+      hourly_factors: {}

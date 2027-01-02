@@ -346,6 +346,9 @@ def distribute_clusters(
         distribution_factor.sum(), 1.0, rtol=1e-3
     ), f"Country weights L must sum up to 1.0 when distributing clusters. Is {distribution_factor.sum()}."
 
+    if n_clusters == len(N):
+        return pd.Series(1, index=distribution_factor.index, dtype=int)
+
     m = linopy.Model()
     # Fix: linopy 0.9.x kann keine MultiIndex coords verarbeiten -> zu einfachem Index kombinieren
     original_index = distribution_factor.index
@@ -548,6 +551,7 @@ def clustering_for_n_clusters(
     feature=None,
     extended_link_costs=0,
     focus_weights=None,
+    **algorithm_kwds,
 ):
     line_strategies = aggregation_strategies.get("lines", dict())
     bus_strategies = aggregation_strategies.get("buses", dict())
@@ -571,6 +575,7 @@ def clustering_for_n_clusters(
                 focus_weights,
                 algorithm,
                 feature,
+                **algorithm_kwds,
             )
     else:
         busmap = custom_busmap
@@ -842,6 +847,11 @@ if __name__ == "__main__":
             cluster_config.get("feature", "solar+onwind-time"),
             extended_link_costs=hvac_overhead_cost,
             focus_weights=focus_weights,
+            **{
+                key: cluster_config[key]
+                for key in ("n_init", "max_iter", "tol", "random_state")
+                if key in cluster_config
+            },
         )
 
     nc = clustering.n

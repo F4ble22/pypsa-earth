@@ -28,7 +28,7 @@ countries: ["DE", "FR", "PL", "NL", "CZ", "AT", "CH", "DK", "BE", "LU"] # ISO co
 foresight: overnight # "myopic" or "overnight"
 
 run:
-  name: "de-cooling-reference-35-3h" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
+  name: "de-cooling-ac50-6h" # optional; stores intermediate files in a subfolder (e.g. "KZ" → resources/KZ/, results/KZ/); empty = no subfolder
   sector_name: "" # optional; sector-coupling only — subfolder under results_dir/
   shared_cutouts: true # true: cutouts/ shared across runs; false: cutouts/{name}/ per run
   allow_scenario_failure: false # If True, the workflow will continue even if a scenario in run_scenario fails
@@ -36,12 +36,12 @@ run:
 scenario:
   simpl: [""]
   ll: ["copt"]
-  clusters: [50]
-  opts: ["Co2L"] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
+  clusters: ["min"] # automatic minimum: one cluster per country/subnetwork; use a positive integer for higher resolution
+  opts: ["Co2L-6h"] # hyphen-joined options: 3h/6h/24h/Nseg temporal | Co2L/Ep/CH4L caps & prices | ATK/ATKc autarky | {carrier}+p/c/m scale | CCL/BAU/SAFE/RES/EQ solve constraints — see doc/user-guide/wildcards.md
   # ohne "Co2L"-Wildcard: kein CO2-Deckel, Emissionen sind Ergebnisgroesse (fuer AC/CO2-Vergleichsstudien)
   planning_horizons: # investment years for myopic; costs year for overnight
   - 2030
-  sopts: ["3h"]
+  sopts: ["6h"]
 
 snapshots:
   start: "2013-01-01"
@@ -151,6 +151,10 @@ clustering:
     exclude_carriers: []
     algorithm: kmeans
     feature: solar+onwind-time
+    n_init: 20
+    max_iter: 1000
+    tol: 0.0001
+    random_state: 0
   aggregation_strategies:
     generators: # use "min" for more conservative assumptions
       p_nom: sum
@@ -174,6 +178,7 @@ clustering:
         build_year: mean
         lifetime: mean
   focus_weights: false # false: use distribute_cluster; or {country_or_subregion: share} e.g. NG: 0.4 (shares must sum to <= 1)
+  custom_busmap_path: "data/custom_busmap_elec_s{simpl}_{clusters}.csv"
   out_logging: true # When "True", logging is printed to console
 
 # ------------------- Augmented connectivity -------------------
@@ -207,6 +212,38 @@ load_options:
     target_share: 0.35
     baseline_share: 0.19
     peak_gw_per_pp: 0.809
+    timezone: "Europe/Berlin"
+    usage_profile:
+      enabled: false
+      hourly_factors: {}
+
+ac_workflow:
+  study_name: "de-cooling-2030"
+  shares: [0.19, 0.35, 0.50]
+  optional_shares: [0.40, 0.45]
+  planning_horizon: 2030
+  solver_threads: 4
+  analysis_timezone: "Europe/Berlin"
+  annual:
+    clusters: "min" # automatic minimum; set a positive integer for higher spatial resolution
+    ll: "copt"
+    opts: "Co2L-6h"
+    snapshots:
+      start: "2013-01-01"
+      end: "2014-01-01"
+      inclusive: "left"
+    overrides: {}
+  dispatch:
+    start: "2013-07-01"
+    end: "2013-08-01"
+    inclusive: "left"
+  clustering:
+    focus_weights:
+      DE: 0.5
+    n_init: 20
+    max_iter: 1000
+    tol: 0.0001
+    random_state: 0
 
 # ------------------- Electricity grid -------------------
 electricity:

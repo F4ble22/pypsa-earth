@@ -6,7 +6,7 @@
 
 test:
 	set -e
-	python -m unittest test.test_ac_demand
+	python -m unittest test.test_ac_utils test.test_ac_demand test.test_run_ac_workflow test.test_prepare_ac_dispatch test.test_results test.test_extract_config_snippets
 	# this runs test scenario in test/config.test.yaml
 	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.test.yaml
 	# add custom config to tutorial config

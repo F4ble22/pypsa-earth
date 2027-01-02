@@ -1,5 +1,5 @@
 co2:
-  limit: 7.75e+7     # annual cap [tCO2/year]; European default — adjust for your region; active via Co2L wildcard
+  limit: 2.60e+8    # annual cap [tCO2/year]; European default — adjust for your region; active via Co2L wildcard
   base: 1.487e+9     # baseline emissions used for relative reduction targets; European default
   emission_price: 0. # [currency/tCO2]; active via Ep wildcard
   automatic_emission: # derive co2.limit from historical emission data instead of the value above

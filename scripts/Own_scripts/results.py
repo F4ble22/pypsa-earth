@@ -5,22 +5,24 @@
 
 """Auswertung der AC-Szenarien für die Seminararbeit.
 
-Standardmäßig wird das Netzwerk des Laufs ``de-cooling-reference-35`` analysiert.
+Standardmäßig wird das Netzwerk des Laufs ``de-cooling-ac35-6h`` analysiert.
 Für den Vergleich der AC-Durchdringungen können mehrere Netze übergeben werden:
 
     python scripts/Own_scripts/results.py \
         --networks base=results/base/networks/base.nc \
         ac35=results/ac35/networks/ac35.nc \
-        ac90=results/ac90/networks/ac90.nc
+        ac50=results/ac50/networks/ac50.nc
 
 Die Preise werden für deutsche Busse lastgewichtet aggregiert. Alle Energie-
-und Stundenangaben berücksichtigen ``snapshot_weightings``; bei einem 4H-Lauf
-ist ein Zeitschritt daher vier Stunden lang. Die AC-Zusatzlast ist in den
-Bus-Lastprofilen enthalten und nicht als eigener Load-Carrier separiert.
+und Stundenangaben berücksichtigen ``snapshot_weightings``. Stundenbezogene
+Auswertungen verwenden standardmäßig die Zeitzone ``Europe/Berlin``. Die
+AC-Zusatzlast ist in den Bus-Lastprofilen enthalten und nicht als eigener
+Load-Carrier separiert.
 """
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -28,10 +30,14 @@ import pandas as pd
 import pypsa
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_NETWORK = (
-    ROOT / "results/de-cooling-reference-35/networks/elec_s_50_ec_lcopt_4H_2030.nc"
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from ac_utils import local_hours
+
+DEFAULT_NETWORK = ROOT / (
+    "results/de-cooling-ac35-6h/networks/" "elec_s_20_ec_lcopt_Co2L-6h_2030.nc"
 )
-DEFAULT_OUTPUT_DIR = ROOT / "results/de-cooling-reference-35/analysis"
+DEFAULT_OUTPUT_DIR = ROOT / "results/de-cooling-ac35-6h/analysis"
 
 
 def parse_args():
@@ -55,6 +61,7 @@ def parse_args():
         action="store_true",
         help="Nur Tabellen exportieren, keine PNG-Plots erzeugen.",
     )
+    parser.add_argument("--timezone", default="Europe/Berlin")
     return parser.parse_args()
 
 
@@ -148,7 +155,7 @@ def count_runs(mask):
     return int(np.count_nonzero(np.diff(values.astype(int), prepend=0) == 1))
 
 
-def price_metrics(prices, hours):
+def price_metrics(prices, hours, timezone="Europe/Berlin"):
     price = prices["price_eur_mwh"]
     weights = hours.reindex(price.index).fillna(1.0)
     valid = price.notna() & weights.gt(0)
@@ -158,7 +165,7 @@ def price_metrics(prices, hours):
         raise ValueError("Keine gültigen Strompreise für die Auswertung vorhanden.")
 
     total_hours = float(weights.sum())
-    hour_index = price.index.hour
+    hour_index = local_hours(price.index, timezone)
     midday = pd.Series((hour_index >= 11) & (hour_index <= 15), index=price.index)
     evening = pd.Series((hour_index >= 17) & (hour_index <= 21), index=price.index)
     negative = price < 0
@@ -189,6 +196,7 @@ def price_metrics(prices, hours):
         "snapshot_count": int(len(price)),
         "time_resolution_hours": float(weights.median()),
         "total_hours": total_hours,
+        "timezone": timezone,
         "price_mean_eur_mwh": float(np.average(price, weights=weights)),
         "price_median_eur_mwh": float(price.median()),
         "price_p95_eur_mwh": float(price.quantile(0.95)),
@@ -255,6 +263,37 @@ def capacity_tables(n, buses):
         table["new_build"] = table["optimal"] - table["installed"]
         table["unit"] = unit
         tables[component] = table.sort_values("optimal", ascending=False)
+
+    for component, nominal, optimal, unit in (
+        ("lines", "s_nom", "s_nom_opt", "MW"),
+        ("links", "p_nom", "p_nom_opt", "MW"),
+    ):
+        df = getattr(n, component)
+        if df.empty:
+            tables[component] = pd.DataFrame()
+            continue
+        selected = df.loc[df.bus0.isin(buses) | df.bus1.isin(buses)]
+        if selected.empty:
+            tables[component] = pd.DataFrame()
+            continue
+        installed = selected[nominal].fillna(0.0)
+        optimal_capacity = (
+            selected[optimal].fillna(installed) if optimal in selected else installed
+        )
+        table = (
+            pd.DataFrame(
+                {
+                    "carrier": selected["carrier"].fillna("").astype(str),
+                    "installed": installed,
+                    "optimal": optimal_capacity,
+                }
+            )
+            .groupby("carrier")
+            .sum()
+        )
+        table["new_build"] = table["optimal"] - table["installed"]
+        table["unit"] = unit
+        tables[component] = table.sort_values("optimal", ascending=False)
     return tables
 
 
@@ -304,7 +343,107 @@ def emissions_table(n, buses, hours):
     return emissions.sort_values(ascending=False).rename("co2_t")
 
 
-def analyze_network(label, path):
+def grid_analysis(n, buses, hours):
+    """Summarize line loading and expansion for the selected buses."""
+    selected = n.lines.loc[n.lines.bus0.isin(buses) | n.lines.bus1.isin(buses)]
+    if selected.empty:
+        return {
+            "grid_line_count": 0,
+            "grid_max_line_loading_pct": np.nan,
+            "grid_lines_above_90pct": 0,
+            "grid_hours_above_90pct": 0.0,
+            "grid_hours_above_100pct": 0.0,
+            "grid_expansion_mw": 0.0,
+        }, pd.DataFrame()
+
+    installed = selected.s_nom.fillna(0.0)
+    optimal = (
+        selected.s_nom_opt.fillna(installed) if "s_nom_opt" in selected else installed
+    )
+    flow = n.lines_t.p0.reindex(index=n.snapshots, columns=selected.index).fillna(0.0)
+    security = (
+        selected.s_max_pu.fillna(1.0)
+        if "s_max_pu" in selected
+        else pd.Series(1.0, index=selected.index)
+    )
+    limit = optimal.mul(security).replace(0.0, np.nan)
+    loading = flow.abs().div(limit, axis=1).replace([np.inf, -np.inf], np.nan)
+    weights = hours.reindex(loading.index).fillna(1.0)
+    above_90 = loading.ge(0.9)
+    above_100 = loading.ge(1.0)
+    total_hours = float(weights.sum())
+
+    per_line = pd.DataFrame(
+        {
+            "installed_mw": installed,
+            "optimal_mw": optimal,
+            "expansion_mw": optimal - installed,
+            "max_loading_pct": loading.max() * 100,
+            "mean_loading_pct": loading.mul(weights, axis=0).sum() / total_hours * 100,
+            "hours_above_90pct": above_90.mul(weights, axis=0).sum(),
+            "hours_above_100pct": above_100.mul(weights, axis=0).sum(),
+        }
+    )
+    metrics = {
+        "grid_line_count": int(len(selected)),
+        "grid_max_line_loading_pct": float(loading.max().max() * 100),
+        "grid_lines_above_90pct": int((loading.max() >= 0.9).sum()),
+        "grid_hours_above_90pct": float(above_90.any(axis=1).mul(weights).sum()),
+        "grid_hours_above_100pct": float(above_100.any(axis=1).mul(weights).sum()),
+        "grid_expansion_mw": float((optimal - installed).sum()),
+    }
+    return metrics, per_line
+
+
+def renewable_analysis(n, buses, hours, load):
+    """Calculate renewable curtailment and residual load for selected buses."""
+    ids = component_ids(n.generators, buses)
+    if not ids.empty:
+        carriers = n.generators.loc[ids, "carrier"].astype(str)
+        ids = ids[carriers.str.contains("solar|onwind|offwind", regex=True)]
+    if ids.empty:
+        return (
+            {
+                "de_renewable_curtailment_twh": 0.0,
+                "de_renewable_curtailment_pct": np.nan,
+                "de_residual_peak_mw": float(load.max()),
+                "de_residual_mean_mw": float(
+                    np.average(load, weights=hours.reindex(load.index).fillna(1.0))
+                ),
+            },
+            load.rename("residual_load_mw"),
+            pd.Series(dtype=float),
+        )
+
+    selected = n.generators.loc[ids]
+    installed = selected.p_nom.fillna(0.0)
+    optimal = (
+        selected.p_nom_opt.fillna(installed) if "p_nom_opt" in selected else installed
+    )
+    dispatch = component_series(n, "generators", ids)
+    availability = component_series(n, "generators", ids, "p_max_pu").mul(
+        optimal, axis=1
+    )
+    curtailed = (availability - dispatch).clip(lower=0.0).fillna(0.0)
+    weights = hours.reindex(dispatch.index).fillna(1.0)
+    available_energy = float(availability.mul(weights, axis=0).sum().sum())
+    curtailed_energy = float(curtailed.mul(weights, axis=0).sum().sum())
+    residual = load.sub(dispatch.sum(axis=1), fill_value=0.0).rename("residual_load_mw")
+    curtailment = curtailed.mul(weights, axis=0).sum().groupby(selected.carrier).sum()
+    metrics = {
+        "de_renewable_curtailment_twh": curtailed_energy / 1e6,
+        "de_renewable_curtailment_pct": (
+            100 * curtailed_energy / available_energy
+            if available_energy > 0
+            else np.nan
+        ),
+        "de_residual_peak_mw": float(residual.max()),
+        "de_residual_mean_mw": float(np.average(residual, weights=weights)),
+    }
+    return metrics, residual, curtailment
+
+
+def analyze_network(label, path, timezone="Europe/Berlin"):
     n = pypsa.Network(str(path))
     buses = german_buses(n)
     hours = snapshot_hours(n)
@@ -314,11 +453,18 @@ def analyze_network(label, path):
     capacities = capacity_tables(n, buses)
     generation = generation_table(n, buses, hours)
     emissions = emissions_table(n, buses, hours)
-    metrics = price_metrics(prices, hours)
+    grid_metrics, line_loading = grid_analysis(n, buses, hours)
+    renewable_metrics, residual_load, curtailment = renewable_analysis(
+        n, buses, hours, load
+    )
+    metrics = price_metrics(prices, hours, timezone)
+    metrics.update(grid_metrics)
+    metrics.update(renewable_metrics)
 
     load_energy_mwh = float(load.mul(hours, axis=0).sum())
     load_shedding_mwh = float(generation.get("load shedding", 0.0))
     constraints = getattr(n, "global_constraints", pd.DataFrame())
+    dispatch_meta = n.meta.get("ac_dispatch", {}) if isinstance(n.meta, dict) else {}
     co2_shadow = (
         float(constraints.at["CO2Limit", "mu"])
         if "CO2Limit" in constraints.index and "mu" in constraints.columns
@@ -337,14 +483,21 @@ def analyze_network(label, path):
             "co2_shadow_price": co2_shadow,
             "objective_eur": float(n.objective),
             "objective_constant_eur": float(getattr(n, "objective_constant", np.nan)),
+            "solve_status": dispatch_meta.get("solve_status", ""),
+            "solve_condition": dispatch_meta.get("solve_condition", ""),
+            "dispatch_capacities_fixed": dispatch_meta.get("capacities_fixed", False),
         }
     )
     return {
         "label": label,
         "path": path,
+        "timezone": timezone,
         "hours": hours,
         "prices": prices,
         "load": load,
+        "residual_load": residual_load,
+        "curtailment": curtailment,
+        "line_loading": line_loading,
         "capacities": capacities,
         "generation": generation,
         "emissions": emissions,
@@ -365,6 +518,18 @@ def export_result(result, output_dir):
     load["snapshot_hours"] = hours
     load.to_csv(output_dir / f"load_{label}.csv", index_label="snapshot")
 
+    residual_load = result["residual_load"].to_frame()
+    residual_load["snapshot_hours"] = hours
+    residual_load.to_csv(
+        output_dir / f"residual_load_{label}.csv", index_label="snapshot"
+    )
+    if not result["line_loading"].empty:
+        result["line_loading"].to_csv(output_dir / f"line_loading_{label}.csv")
+    if not result["curtailment"].empty:
+        curtailment = result["curtailment"].rename("curtailed_mwh").to_frame()
+        curtailment["curtailed_twh"] = curtailment["curtailed_mwh"] / 1e6
+        curtailment.to_csv(output_dir / f"curtailment_{label}.csv")
+
     for component, table in result["capacities"].items():
         if not table.empty:
             table.to_csv(output_dir / f"capacity_{component}_{label}.csv")
@@ -378,6 +543,11 @@ def export_result(result, output_dir):
     result["emissions"].to_frame().to_csv(output_dir / f"direct_co2_{label}.csv")
 
 
+def daily_profile(series, timezone):
+    """Average a time series by local hour."""
+    return series.groupby(local_hours(series.index, timezone)).mean()
+
+
 def export_comparison(results, output_dir):
     rows = []
     for result in results:
@@ -389,9 +559,9 @@ def export_comparison(results, output_dir):
 
     daily_prices = pd.DataFrame(
         {
-            result["label"]: result["prices"]["price_eur_mwh"]
-            .groupby(result["prices"].index.hour)
-            .mean()
+            result["label"]: daily_profile(
+                result["prices"]["price_eur_mwh"], result["timezone"]
+            )
             for result in results
         }
     )
@@ -399,7 +569,7 @@ def export_comparison(results, output_dir):
 
     daily_load = pd.DataFrame(
         {
-            result["label"]: result["load"].groupby(result["load"].index.hour).mean()
+            result["label"]: daily_profile(result["load"], result["timezone"])
             for result in results
         }
     )
@@ -420,7 +590,7 @@ def make_plots(results, output_dir):
     fig, ax = plt.subplots(figsize=(11, 5))
     for result in results:
         series = result["prices"]["price_eur_mwh"]
-        profile = series.groupby(series.index.hour).mean()
+        profile = daily_profile(series, result["timezone"])
         ax.plot(profile.index, profile.values, marker="o", label=result["label"])
     ax.axhline(0, color="grey", linewidth=0.8, linestyle="--")
     ax.set(
@@ -445,7 +615,7 @@ def make_plots(results, output_dir):
         )
     ax.axhline(0, color="grey", linewidth=0.8, linestyle="--")
     ax.set(
-        xlabel="Anteil der Jahresstunden (%)",
+        xlabel="Anteil der betrachteten Stunden (%)",
         ylabel="EUR/MWh",
         title="DE-Strompreis: Preisdauerlinie",
     )
@@ -456,7 +626,7 @@ def make_plots(results, output_dir):
 
     fig, ax = plt.subplots(figsize=(11, 5))
     for result in results:
-        profile = result["load"].groupby(result["load"].index.hour).mean()
+        profile = daily_profile(result["load"], result["timezone"])
         ax.plot(profile.index, profile.values, marker="o", label=result["label"])
     ax.set(
         xlabel="Stunde des Tages",
@@ -511,6 +681,20 @@ def print_result(result):
     )
     print(f"DE-Load-Shedding: {metrics['de_load_shedding_twh']:.6f} TWh")
     print(
+        f"Residuallast-Spitze: {metrics['de_residual_peak_mw']:.2f} MW; "
+        f"EE-Abregelung: {metrics['de_renewable_curtailment_twh']:.6f} TWh"
+    )
+    print(
+        f"Maximale Leitungsauslastung: {metrics['grid_max_line_loading_pct']:.2f} %; "
+        f"Stunden über 90 %: {metrics['grid_hours_above_90pct']:.2f}"
+    )
+    print(f"Leitungsausbau gesamt: {metrics['grid_expansion_mw']:.2f} MW")
+    if metrics["solve_status"]:
+        print(
+            f"Solve: {metrics['solve_status']}/{metrics['solve_condition']}; "
+            f"Kapazitäten fixiert: {metrics['dispatch_capacities_fixed']}"
+        )
+    print(
         f"Direkte DE-CO2-Emissionen der Generatoren: {metrics['de_direct_co2_t']:.2f} t"
     )
     print(
@@ -534,10 +718,13 @@ def print_result(result):
         "evening_peak_max_eur_mwh",
     ]
     print(pd.Series({key: metrics[key] for key in keys}).round(3).to_string())
-    if metrics["evening_peak_hour"] != 19:
+    peak_hour = metrics["evening_peak_hour"]
+    if pd.isna(peak_hour):
+        print("Hinweis: 19 Uhr ist im betrachteten Zeitraum nicht enthalten.")
+    elif peak_hour != 19:
         print(
             "Hinweis: 19 Uhr ist in dieser Zeitauflösung nicht enthalten; "
-            f"als Abend-Proxy wird {metrics['evening_peak_hour']:g} Uhr verwendet."
+            f"als Abend-Proxy wird {peak_hour:g} Uhr verwendet."
         )
 
     print("\nDE-Generatorkapazitäten (MW):")
@@ -550,7 +737,7 @@ def main():
     args = parse_args()
     output_dir = project_path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    values = args.networks or [f"de-cooling-baseline={DEFAULT_NETWORK}"]
+    values = args.networks or [f"base={DEFAULT_NETWORK}"]
     try:
         networks = [parse_network(value) for value in values]
     except ValueError as error:
@@ -563,7 +750,7 @@ def main():
     for label, path in networks:
         if not path.exists():
             raise SystemExit(f"Netzwerkdatei nicht gefunden: {path}")
-        result = analyze_network(label, path)
+        result = analyze_network(label, path, args.timezone)
         results.append(result)
         export_result(result, output_dir)
         print_result(result)

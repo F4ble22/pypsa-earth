@@ -817,7 +817,10 @@ rule cluster_network:
         gadm_shapes="resources/" + RDIR + "shapes/gadm_shapes.geojson",
         # busmap=ancient('resources/" + RDIR + "bus_regions/busmap_elec_s{simpl}.csv'),
         custom_busmap=(
-            "data/custom_busmap_elec_s{simpl}_{clusters}.csv"
+            config["clustering"].get(
+                "custom_busmap_path",
+                "data/custom_busmap_elec_s{simpl}_{clusters}.csv",
+            )
             if config["enable"].get("custom_busmap", False)
             else []
         ),

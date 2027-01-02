@@ -33,7 +33,9 @@ plt.rcParams.update(
 SCENARIO_COLORS = {
     "base": "#2196F3",
     "ac35": "#FF9800",
-    "ac90": "#F44336",
+    "ac40": "#FFCA28",
+    "ac45": "#FF7043",
+    "ac50": "#F44336",
 }
 
 

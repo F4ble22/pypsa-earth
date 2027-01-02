@@ -60,6 +60,7 @@ from _helpers import (
     read_csv_nafix,
     read_osm_config,
 )
+from ac_utils import ac_usage_factors
 from shapely.prepared import prep
 from shapely.validation import make_valid
 
@@ -333,6 +334,7 @@ def add_ac_demand(demand_profiles, n, regions, shapes, ac):
 
     # Cooling Degree Hours und normiertes Nutzungsprofil je Bus
     cdh = (temp - ac["t_set"]).clip(lower=0)
+    cdh = cdh.mul(ac_usage_factors(demand_profiles.index, ac), axis=0)
     usage = cdh / cdh.max().replace(0, np.nan)
     usage = usage.fillna(0.0)
 

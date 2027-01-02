@@ -15,6 +15,10 @@ cluster_network,,,
 -- exclude_carriers,,"List of Str like [ 'solar', 'onwind'] or empty list []",Carriers not considered in the cluster_network rule. Can be any set of carriers (conventional or renewable).
 -- algorithm,,"{hac, kmeans}",Clustering algorithm used in the cluster_network rule. Options available are Hierarchical Agglomerative Clustering (HAC) or k-means.
 -- feature,,"Str in the format ‘carrier1+carrier2+...+carrierN-X’, where CarrierI can be from {‘solar’, ‘onwind’, ‘offwind’, ‘ror’} and X is one of {‘cap’, ‘time’}. Examples: solar+offwind-cap, solar-time",Only for Hierarchical Agglomerative Clustering (HAC). Feature(s) used to do the clustering.
+-- n_init,int,positive integer,Number of KMeans initializations. Lower values reduce preprocessing time for screening runs.
+-- max_iter,int,positive integer,Maximum number of KMeans iterations per initialization.
+-- tol,float,positive number,KMeans convergence tolerance.
+-- random_state,int,integer,Deterministic random seed for KMeans.
 aggregation_strategies,,,
 -- generators,,,
 -- -- p_nom,,"{min, mean, max, sum}","Indicates how the p_nom of the aggregated generator is computed from the original p_nom values. For example, if sum, then all values within each cluster are summed to represent the new generator."
@@ -35,5 +39,6 @@ aggregation_strategies,,,
 -- -- StorageUnit,,,
 -- -- -- build_year,,"{min, mean, max, sum}",Indicates how the build_year of the aggregated StorageUnit is computed from the original build_year values.
 -- -- -- lifetime,,"{min, mean, max, sum}",Indicates how the lifetime of the aggregated StorageUnit is computed from the original lifetime values.
-focus_weights,,Dict consisting of {country: share} such as {NG: 0.4},"When specified, set the share of nodes allocated to each country. The sum of focus weights must be less than or equal to 1."
+focus_weights,,Dict consisting of {country: share} such as {NG: 0.4},"When specified, set the share of nodes allocated to each country. The sum of focus weights must be less than or equal to 1. With ``clusters: min``, every country/subnetwork group receives one cluster, so the requested shares cannot be guaranteed."
+custom_busmap_path,,path,Optional custom busmap input path when ``enable.custom_busmap`` is true. Wildcards such as ``{simpl}`` and ``{clusters}`` are supported.
 out_logging,bool,"{True, False}",True: Logging is printed to the console.
